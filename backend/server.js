@@ -13,12 +13,19 @@ const app = express();
 const rawOrigins = process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:5174';
 const allowedOrigins = rawOrigins.split(',').map(s => s.trim()).filter(Boolean);
 
+// Add Vercel URL automatically if in Vercel environment
+if (process.env.VERCEL_URL) {
+  allowedOrigins.push(`https://${process.env.VERCEL_URL}`);
+}
+
 // In production use a strict allowlist; in development allow any origin to simplify testing
-if (process.env.NODE_ENV === 'production') {
+if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
   app.use(cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
       if (allowedOrigins.indexOf(origin) !== -1) return callback(null, true);
+      // Allow Vercel preview deployments
+      if (origin && origin.includes('.vercel.app')) return callback(null, true);
       callback(new Error('CORS policy: Origin not allowed'));
     },
     credentials: true
@@ -31,11 +38,14 @@ if (process.env.NODE_ENV === 'production') {
 app.use(bodyParser.json({ limit: '50mb' }));
 app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
 
+// Simple request logging to aid debugging
+app.use((req, res, next) => {
+  console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
+  next();
+});
+
 // MongoDB Connection
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/multi-service', {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/multi-service')
 .then(() => console.log('✅ MongoDB Connected'))
 .catch((err) => console.log('❌ MongoDB Error:', err));
 
@@ -44,12 +54,6 @@ app.use('/api/contacts', require('./routes/contacts'));
 app.use('/api/blogs', require('./routes/blogs'));
 app.use('/api/cases', require('./routes/cases'));
 app.use('/api/jobs', require('./routes/jobs'));
-
-// Simple request logging to aid debugging
-app.use((req, res, next) => {
-  console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
-  next();
-});
 
 // Health Check
 app.get('/api/health', (req, res) => {
@@ -67,8 +71,14 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
-const PORT = process.env.PORT || 5000;
-const HOST = process.env.HOST || '0.0.0.0';
-app.listen(PORT, HOST, () => {
-  console.log(`🚀 Server running on http://${HOST}:${PORT} (pid=${process.pid})`);
-});
+// Export app for Vercel serverless functions
+module.exports = app;
+
+// Only start server if not in serverless environment (Vercel)
+if (process.env.VERCEL !== '1' && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
+  const PORT = process.env.PORT || 5000;
+  const HOST = process.env.HOST || '0.0.0.0';
+  app.listen(PORT, HOST, () => {
+    console.log(`🚀 Server running on http://${HOST}:${PORT} (pid=${process.pid})`);
+  });
+}

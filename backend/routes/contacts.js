@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Contact = require('../models/Contact');
+const { sendContactEmail } = require('../utils/emailService');
 
 // Basic auth for admin routes (GET /api/contacts)
 const ADMIN_USER = process.env.ADMIN_USER || 'admin';
@@ -55,8 +56,14 @@ router.post('/send', async (req, res) => {
 
     await newContact.save();
 
-    // TODO: Send email notification
-    console.log('New contact submission:', newContact);
+    // Send email notification
+    try {
+      await sendContactEmail(newContact);
+      console.log('✅ Contact saved and email sent:', newContact.email);
+    } catch (emailError) {
+      // Log email error but don't fail the request - contact is already saved
+      console.error('⚠️ Contact saved but email failed:', emailError.message);
+    }
 
     res.status(201).json({ message: 'Contact saved successfully', contact: newContact });
   } catch (error) {
