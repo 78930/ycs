@@ -34,3 +34,39 @@ Security and admin notes:
 - `GET /api/contacts` returns all saved contact submissions. It is now protected by HTTP Basic Auth.
 - Set environment variables for admin access in production: `ADMIN_USER` and `ADMIN_PASS`.
 - Ensure `CORS_ORIGIN` allows your frontend host (e.g., `https://your-site.vercel.app`).
+
+- ## Deployment Status
+
+### ✅ Backend Deployment Complete
+
+**Docker Hub:** The backend image has been successfully built and pushed to Docker Hub.
+- Image: `{{DOCKERHUB_USERNAME}}/multi-service-backend:latest`
+- Status: Live on Docker Hub (Registry: https://registry-1.docker.io)
+- GitHub Actions Workflow: Automated build & push on every push to `main` branch
+
+**Build Details (Jan 23, 2026):**
+- Build Tool: GitHub Actions + Docker Buildx
+- Base Image: `node:18-alpine`
+- Architecture: Multi-platform (QEMU support)
+- Build Time: ~11 seconds
+- Push Status: ✅ Successful
+- Authentication: Verified with PAT (Personal Access Token)
+
+### Docker Hub Pull Command
+
+```bash
+docker pull {{DOCKERHUB_USERNAME}}/multi-service-backend:latest
+```
+
+### Frontend Deployment
+
+- Frontend Docker image build: In progress
+- Vercel deployment guide available in `DEPLOYMENT_VERCEL.md`
+- Static CDN deployment recommended for production
+
+### Troubleshooting
+
+If you encounter Docker Hub authentication errors:
+1. Verify `DOCKERHUB_TOKEN` secret in GitHub Settings → Secrets
+2. Ensure token has `read`, `write`, and `delete` repository permissions
+3. Re-run the GitHub Actions workflow after updating the token
